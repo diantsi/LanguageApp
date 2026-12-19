@@ -76,6 +76,9 @@ struct LearningSessionView: View {
             .padding(.bottom, 10)
         }
         .background(AppTheme.backgroundColor)
+        .task(id: store.currentExercise?.id) {
+            store.send(.exerciseAppeared)
+        }
     }
 
     @ViewBuilder
@@ -130,9 +133,20 @@ struct LearningSessionView: View {
                 Text("Напишіть переклад для:")
                     .font(.subheadline)
                     .foregroundColor(.secondary)
-                Text(exercise.prompt)
-                    .font(.title2.bold())
-                    .foregroundColor(.primary)
+                HStack(spacing: 12) {
+                    Text(exercise.prompt)
+                        .font(.title2.bold())
+                        .foregroundColor(.primary)
+
+                    Button {
+                        store.send(.playPromptAudio)
+                    } label: {
+                        Image(systemName: "speaker.wave.2.fill")
+                            .font(.title3)
+                            .foregroundColor(AppTheme.accentBlue)
+                    }
+                    .accessibilityLabel("Озвучити термін")
+                }
 
                 TextField("Введіть переклад...", text: $store.userAnswer.sending(\.setUserAnswer))
                     .textFieldStyle(.roundedBorder)
@@ -147,7 +161,7 @@ struct LearningSessionView: View {
                     .foregroundColor(.secondary)
 
                 Button {
-                    store.send(.playListeningAudio)
+                    store.send(.playPromptAudio)
                 } label: {
                     HStack(spacing: 12) {
                         Image(systemName: "speaker.wave.3.fill")
@@ -199,30 +213,45 @@ struct LearningSessionView: View {
             textColor = AppTheme.accentBlue
         }
 
-        return Button {
-            store.send(.selectOption(option))
-        } label: {
-            HStack {
-                Text(option)
-                    .font(.body.weight(.medium))
-                    .foregroundColor(textColor)
-                Spacer()
-                if isSubmitted {
-                    if isTarget {
-                        Image(systemName: "checkmark.circle.fill").foregroundColor(AppTheme.sageGreen)
+        return HStack(spacing: 12) {
+            Button {
+                store.send(.selectOption(option))
+            } label: {
+                HStack {
+                    Text(option)
+                        .font(.body.weight(.medium))
+                        .foregroundColor(textColor)
+                    Spacer()
+                    if isSubmitted {
+                        if isTarget {
+                            Image(systemName: "checkmark.circle.fill").foregroundColor(AppTheme.sageGreen)
+                        } else if isSelected {
+                            Image(systemName: "xmark.circle.fill").foregroundColor(.red)
+                        }
                     } else if isSelected {
-                        Image(systemName: "xmark.circle.fill").foregroundColor(.red)
+                        Image(systemName: "checkmark.circle.fill").foregroundColor(AppTheme.accentBlue)
                     }
-                } else if isSelected {
-                    Image(systemName: "checkmark.circle.fill").foregroundColor(AppTheme.accentBlue)
                 }
+                .contentShape(Rectangle())
             }
-            .padding()
-            .background(backgroundColor)
-            .overlay(RoundedRectangle(cornerRadius: 12).stroke(borderColor, lineWidth: 2))
-            .cornerRadius(12)
+            .buttonStyle(.plain)
+            .disabled(isSubmitted)
+
+            Button {
+                store.send(.playOptionAudio(option))
+            } label: {
+                Image(systemName: "speaker.wave.2.fill")
+                    .font(.body)
+                    .foregroundColor(AppTheme.accentBlue)
+                    .padding(4)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Озвучити \(option)")
         }
-        .disabled(isSubmitted)
+        .padding()
+        .background(backgroundColor)
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(borderColor, lineWidth: 2))
+        .cornerRadius(12)
     }
 
     private var resultFeedbackBanner: some View {

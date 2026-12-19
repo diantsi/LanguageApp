@@ -161,7 +161,9 @@ struct LearningSessionFeature {
         case markAsCorrect
         case markAsIncorrect
         case nextExercise
-        case playListeningAudio
+        case exerciseAppeared
+        case playPromptAudio
+        case playOptionAudio(String)
         case updateProgressSuccess
         case updateProgressFailure(String)
         case delegate(Delegate)
@@ -310,14 +312,6 @@ struct LearningSessionFeature {
                     state.isCurrentAnswerCorrect = false
                     state.validationResult = nil
                     state.isOverridden = false
-
-                    if let nextEx = state.currentExercise, nextEx.type == .listening {
-                        let termText = nextEx.term.termText
-                        let termLanguage = nextEx.term.termLanguage
-                        return .run { [speechClient] _ in
-                            await speechClient.speak(termText, termLanguage)
-                        }
-                    }
                     return .none
                 } else {
                     let completedTerms = state.completedTermsCount
@@ -326,15 +320,31 @@ struct LearningSessionFeature {
                     return .send(.delegate(.sessionFinished(completedTermsCount: completedTerms, totalExercisesCount: totalEx, termTracks: tracks)))
                 }
 
-            case .playListeningAudio:
-                if let current = state.currentExercise {
-                    let termText = current.term.termText
-                    let termLanguage = current.term.termLanguage
-                    return .run { [speechClient] _ in
-                        await speechClient.speak(termText, termLanguage)
-                    }
+            case .exerciseAppeared, .playPromptAudio:
+                guard let current = state.currentExercise,
+                      current.type == .listening || current.type == .writeTranslation
+                else {
+                    return .none
                 }
-                return .none
+
+                let termText = current.term.termText
+                let termLanguage = current.term.termLanguage
+                return .run { [speechClient] _ in
+                    await speechClient.speak(termText, termLanguage)
+                }
+
+            case let .playOptionAudio(option):
+                guard let current = state.currentExercise,
+                      current.type == .multipleChoice,
+                      current.options?.contains(option) == true
+                else {
+                    return .none
+                }
+
+                let termLanguage = current.term.termLanguage
+                return .run { [speechClient] _ in
+                    await speechClient.speak(option, termLanguage)
+                }
 
             case .delegate:
                 return .none
